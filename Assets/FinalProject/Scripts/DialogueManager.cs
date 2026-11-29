@@ -1,7 +1,9 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -51,8 +53,16 @@ namespace FinalProject
         [SerializeField]
         private string continueButtonText = "Continue";
 
+        [Header("Typewriter")]
+        [SerializeField]
+        private float charsPerSecond = 40f;
+
         private DialogueNode currentNode;
         private string activeNpcName;
+        private Coroutine typingCoroutine;
+        private bool isTyping;
+        private int typingStartFrame;
+        private DialogueNode pendingChoiceNode;
 
         public bool IsDialogueActive { get; private set; }
 
@@ -87,10 +97,46 @@ namespace FinalProject
 
         private void OnDestroy()
         {
+            StopTyping();
+
             if (Instance == this)
             {
                 Instance = null;
             }
+        }
+
+        private void Update()
+        {
+            if (!IsDialogueActive || !isTyping || Time.frameCount <= typingStartFrame)
+            {
+                return;
+            }
+
+            if (IsAnySkipInputPressed())
+            {
+                CompleteTyping();
+            }
+        }
+
+        private static bool IsAnySkipInputPressed()
+        {
+            if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            if (Mouse.current != null &&
+                (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame))
+            {
+                return true;
+            }
+
+            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         public void StartDialogue(string npcName, DialogueNode root)
@@ -120,7 +166,7 @@ namespace FinalProject
 
         public void SelectChoice(int index)
         {
-            if (!IsDialogueActive || currentNode == null || currentNode.nextNodes == null)
+            if (isTyping || !IsDialogueActive || currentNode == null || currentNode.nextNodes == null)
             {
                 return;
             }
@@ -154,8 +200,13 @@ namespace FinalProject
                 return;
             }
 
+            StopTyping();
             RenderNode(node);
+            StartTyping(node);
+        }
 
+        private void ShowChoicesForNode(DialogueNode node)
+        {
             if (node.isStageClear)
             {
                 BindSingleContinueButton(NextStage);
@@ -170,6 +221,93 @@ namespace FinalProject
             }
 
             BindChoiceButtons(node, validChoiceIndices);
+        }
+
+        private void StartTyping(DialogueNode node)
+        {
+            HideAllChoiceButtons();
+            pendingChoiceNode = node;
+
+            if (dialogueBodyText == null || charsPerSecond <= 0f)
+            {
+                CompleteTyping();
+                return;
+            }
+
+            dialogueBodyText.ForceMeshUpdate();
+            int totalChars = dialogueBodyText.textInfo.characterCount;
+            if (totalChars <= 0)
+            {
+                CompleteTyping();
+                return;
+            }
+
+            dialogueBodyText.maxVisibleCharacters = 0;
+            isTyping = true;
+            typingStartFrame = Time.frameCount;
+            typingCoroutine = StartCoroutine(TypeTextRoutine(totalChars));
+        }
+
+        private IEnumerator TypeTextRoutine(int totalChars)
+        {
+            float visible = 0f;
+            while (visible < totalChars)
+            {
+                yield return null;
+                visible += charsPerSecond * Time.unscaledDeltaTime;
+                if (dialogueBodyText != null)
+                {
+                    dialogueBodyText.maxVisibleCharacters = Mathf.Min(totalChars, Mathf.FloorToInt(visible));
+                }
+            }
+
+            CompleteTyping();
+        }
+
+        private void CompleteTyping()
+        {
+            DialogueNode nodeToShow = pendingChoiceNode;
+            StopTyping();
+
+            if (dialogueBodyText != null)
+            {
+                dialogueBodyText.maxVisibleCharacters = int.MaxValue;
+            }
+
+            if (nodeToShow != null && IsDialogueActive)
+            {
+                ShowChoicesForNode(nodeToShow);
+            }
+        }
+
+        private void StopTyping()
+        {
+            if (typingCoroutine != null)
+            {
+                StopCoroutine(typingCoroutine);
+                typingCoroutine = null;
+            }
+
+            isTyping = false;
+            pendingChoiceNode = null;
+        }
+
+        private void HideAllChoiceButtons()
+        {
+            ClearAllChoiceListeners();
+
+            if (choiceButtons == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < choiceButtons.Length; i++)
+            {
+                if (choiceButtons[i] != null)
+                {
+                    choiceButtons[i].gameObject.SetActive(false);
+                }
+            }
         }
 
         private void RenderNode(DialogueNode node)
@@ -316,6 +454,8 @@ namespace FinalProject
 
         private void EndDialogue()
         {
+            StopTyping();
+
             if (dialogueRoot != null)
             {
                 dialogueRoot.SetActive(false);
@@ -327,6 +467,8 @@ namespace FinalProject
 
         private void GameOver()
         {
+            StopTyping();
+
             if (dialogueRoot != null)
             {
                 dialogueRoot.SetActive(false);
@@ -343,6 +485,8 @@ namespace FinalProject
 
         private void NextStage()
         {
+            StopTyping();
+
             if (dialogueRoot != null)
             {
                 dialogueRoot.SetActive(false);
