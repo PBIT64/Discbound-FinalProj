@@ -12,12 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5b371bcb271dde479a66ca868112d8d, type: 3}
   m_Name: Dialog_Root1
   m_EditorClassIdentifier: Assembly-CSharp::FinalProject.DialogueNode
-  speakerName: "\u0E44\u0E2D\u0E41\u0E01\u0E48"
+  speakerName: Old Man
   characterSprite: {fileID: -565366004, guid: b0c41cc353eeebf43a91e5835dfb1041, type: 3}
   backgroundSprite: {fileID: 0}
   choiceText: 
-  npcText: 
+  npcText: "\u0E01\u0E38\u0E2D\u0E48\u0E30 \u0E44\u0E2D\u0E41\u0E01\u0E49"
   isGameOver: 0
   isStageClear: 0
   nextNodes:
-  - {fileID: 0}
+  - {fileID: 11400000, guid: 517b76405af3b414287e396c922f8c62, type: 2}
+  - {fileID: 11400000, guid: f6dbbf4a94071274fb2b4ab5b279a790, type: 2}
