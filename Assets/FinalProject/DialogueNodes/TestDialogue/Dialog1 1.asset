@@ -10,13 +10,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e5b371bcb271dde479a66ca868112d8d, type: 3}
-  m_Name: Dialogue
+  m_Name: Dialog1 1
   m_EditorClassIdentifier: Assembly-CSharp::FinalProject.DialogueNode
-  speakerName: 
-  characterSprite: {fileID: 0}
+  speakerName: "\u0E44\u0E2D\u0E41\u0E01\u0E48"
+  characterSprite: {fileID: -565366004, guid: b0c41cc353eeebf43a91e5835dfb1041, type: 3}
   backgroundSprite: {fileID: 0}
   choiceText: 
   npcText: 
   isGameOver: 0
   isStageClear: 0
-  nextNodes: []
+  nextNodes:
+  - {fileID: 0}

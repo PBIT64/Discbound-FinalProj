@@ -26,6 +26,11 @@ namespace FinalProject
 
         public new void Update()
         {
+            if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive)
+            {
+                return;
+            }
+
             if (isAutoMoving || isMoving)
             {
                 return;

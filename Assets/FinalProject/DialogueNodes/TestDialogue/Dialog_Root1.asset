@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5b371bcb271dde479a66ca868112d8d, type: 3}
+  m_Name: Dialog_Root1
+  m_EditorClassIdentifier: Assembly-CSharp::FinalProject.DialogueNode
+  speakerName: "\u0E44\u0E2D\u0E41\u0E01\u0E48"
+  characterSprite: {fileID: -565366004, guid: b0c41cc353eeebf43a91e5835dfb1041, type: 3}
+  backgroundSprite: {fileID: 0}
+  choiceText: 
+  npcText: 
+  isGameOver: 0
+  isStageClear: 0
+  nextNodes:
+  - {fileID: 0}
