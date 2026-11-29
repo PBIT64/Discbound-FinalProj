@@ -1,7 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -44,6 +47,18 @@ namespace FinalProject
         [SerializeField]
         private Button retryButton;
 
+        [SerializeField]
+        private TMP_Text gameOverTitleText;
+
+        [SerializeField]
+        private TMP_Text gameOverDescriptionText;
+
+        [SerializeField]
+        private Outline retryButtonOutline;
+
+        [SerializeField]
+        private TMP_Text retryButtonLabel;
+
         [Header("Stage Progression")]
         [SerializeField]
         private string nextSceneName;
@@ -51,8 +66,37 @@ namespace FinalProject
         [SerializeField]
         private string continueButtonText = "Continue";
 
+        [Header("Typewriter")]
+        [SerializeField]
+        private float charsPerSecond = 40f;
+
+        [Header("Choice Hover Style")]
+        [SerializeField]
+        private Color normalOutlineColor = new Color(0.35f, 0.27f, 0.30f, 1f);
+
+        [SerializeField]
+        private Color hoverOutlineColor = new Color(0.85f, 0.29f, 0.33f, 1f);
+
+        [SerializeField]
+        private Color normalLabelColor = new Color(0.75f, 0.73f, 0.78f, 1f);
+
+        [SerializeField]
+        private Color hoverLabelColor = Color.white;
+
         private DialogueNode currentNode;
         private string activeNpcName;
+        private Coroutine typingCoroutine;
+        private bool isTyping;
+        private int typingStartFrame;
+        private DialogueNode pendingChoiceNode;
+        private Outline[] choiceOutlines;
+
+        private string defaultGameOverTitle;
+        private Color defaultGameOverTitleColor;
+        private Color defaultGameOverDescriptionColor;
+        private Color defaultRetryOutlineColor;
+        private string defaultRetryLabelText;
+        private Color defaultRetryLabelColor;
 
         public bool IsDialogueActive { get; private set; }
 
@@ -67,6 +111,9 @@ namespace FinalProject
                 Destroy(gameObject);
                 return;
             }
+
+            CacheEndScreenDefaults();
+            SetupChoiceHoverEvents();
 
             if (dialogueRoot != null)
             {
@@ -85,12 +132,129 @@ namespace FinalProject
             }
         }
 
+        private void CacheEndScreenDefaults()
+        {
+            if (gameOverTitleText != null)
+            {
+                defaultGameOverTitle = gameOverTitleText.text;
+                defaultGameOverTitleColor = gameOverTitleText.color;
+            }
+
+            if (gameOverDescriptionText != null)
+            {
+                defaultGameOverDescriptionColor = gameOverDescriptionText.color;
+            }
+
+            if (retryButtonOutline != null)
+            {
+                defaultRetryOutlineColor = retryButtonOutline.effectColor;
+            }
+
+            if (retryButtonLabel != null)
+            {
+                defaultRetryLabelText = retryButtonLabel.text;
+                defaultRetryLabelColor = retryButtonLabel.color;
+            }
+        }
+
+        private void SetupChoiceHoverEvents()
+        {
+            if (choiceButtons == null)
+            {
+                return;
+            }
+
+            choiceOutlines = new Outline[choiceButtons.Length];
+            for (int i = 0; i < choiceButtons.Length; i++)
+            {
+                Button btn = choiceButtons[i];
+                if (btn == null)
+                {
+                    continue;
+                }
+
+                choiceOutlines[i] = btn.GetComponent<Outline>();
+
+                EventTrigger trigger = btn.GetComponent<EventTrigger>();
+                if (trigger == null)
+                {
+                    trigger = btn.gameObject.AddComponent<EventTrigger>();
+                }
+                if (trigger.triggers == null)
+                {
+                    trigger.triggers = new List<EventTrigger.Entry>();
+                }
+
+                int index = i;
+
+                EventTrigger.Entry enterEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+                enterEntry.callback.AddListener(_ => SetChoiceHoverVisual(index, true));
+                trigger.triggers.Add(enterEntry);
+
+                EventTrigger.Entry exitEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+                exitEntry.callback.AddListener(_ => SetChoiceHoverVisual(index, false));
+                trigger.triggers.Add(exitEntry);
+
+                SetChoiceHoverVisual(i, false);
+            }
+        }
+
+        private void SetChoiceHoverVisual(int index, bool isHovered)
+        {
+            if (choiceOutlines != null && index >= 0 && index < choiceOutlines.Length && choiceOutlines[index] != null)
+            {
+                choiceOutlines[index].effectColor = isHovered ? hoverOutlineColor : normalOutlineColor;
+                choiceOutlines[index].effectDistance = isHovered ? new Vector2(3f, -3f) : new Vector2(2f, -2f);
+            }
+
+            if (choiceLabels != null && index >= 0 && index < choiceLabels.Length && choiceLabels[index] != null)
+            {
+                choiceLabels[index].color = isHovered ? hoverLabelColor : normalLabelColor;
+            }
+        }
+
         private void OnDestroy()
         {
+            StopTyping();
+
             if (Instance == this)
             {
                 Instance = null;
             }
+        }
+
+        private void Update()
+        {
+            if (!IsDialogueActive || !isTyping || Time.frameCount <= typingStartFrame)
+            {
+                return;
+            }
+
+            if (IsAnySkipInputPressed())
+            {
+                CompleteTyping();
+            }
+        }
+
+        private static bool IsAnySkipInputPressed()
+        {
+            if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            if (Mouse.current != null &&
+                (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame))
+            {
+                return true;
+            }
+
+            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         public void StartDialogue(string npcName, DialogueNode root)
@@ -120,7 +284,7 @@ namespace FinalProject
 
         public void SelectChoice(int index)
         {
-            if (!IsDialogueActive || currentNode == null || currentNode.nextNodes == null)
+            if (isTyping || !IsDialogueActive || currentNode == null || currentNode.nextNodes == null)
             {
                 return;
             }
@@ -154,8 +318,13 @@ namespace FinalProject
                 return;
             }
 
+            StopTyping();
             RenderNode(node);
+            StartTyping(node);
+        }
 
+        private void ShowChoicesForNode(DialogueNode node)
+        {
             if (node.isStageClear)
             {
                 BindSingleContinueButton(NextStage);
@@ -170,6 +339,94 @@ namespace FinalProject
             }
 
             BindChoiceButtons(node, validChoiceIndices);
+        }
+
+        private void StartTyping(DialogueNode node)
+        {
+            HideAllChoiceButtons();
+            pendingChoiceNode = node;
+
+            if (dialogueBodyText == null || charsPerSecond <= 0f)
+            {
+                CompleteTyping();
+                return;
+            }
+
+            dialogueBodyText.ForceMeshUpdate();
+            int totalChars = dialogueBodyText.textInfo.characterCount;
+            if (totalChars <= 0)
+            {
+                CompleteTyping();
+                return;
+            }
+
+            dialogueBodyText.maxVisibleCharacters = 0;
+            isTyping = true;
+            typingStartFrame = Time.frameCount;
+            typingCoroutine = StartCoroutine(TypeTextRoutine(totalChars));
+        }
+
+        private IEnumerator TypeTextRoutine(int totalChars)
+        {
+            float visible = 0f;
+            while (visible < totalChars)
+            {
+                yield return null;
+                visible += charsPerSecond * Time.unscaledDeltaTime;
+                if (dialogueBodyText != null)
+                {
+                    dialogueBodyText.maxVisibleCharacters = Mathf.Min(totalChars, Mathf.FloorToInt(visible));
+                }
+            }
+
+            CompleteTyping();
+        }
+
+        private void CompleteTyping()
+        {
+            DialogueNode nodeToShow = pendingChoiceNode;
+            StopTyping();
+
+            if (dialogueBodyText != null)
+            {
+                dialogueBodyText.maxVisibleCharacters = int.MaxValue;
+            }
+
+            if (nodeToShow != null && IsDialogueActive)
+            {
+                ShowChoicesForNode(nodeToShow);
+            }
+        }
+
+        private void StopTyping()
+        {
+            if (typingCoroutine != null)
+            {
+                StopCoroutine(typingCoroutine);
+                typingCoroutine = null;
+            }
+
+            isTyping = false;
+            pendingChoiceNode = null;
+        }
+
+        private void HideAllChoiceButtons()
+        {
+            ClearAllChoiceListeners();
+
+            if (choiceButtons == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < choiceButtons.Length; i++)
+            {
+                SetChoiceHoverVisual(i, false);
+                if (choiceButtons[i] != null)
+                {
+                    choiceButtons[i].gameObject.SetActive(false);
+                }
+            }
         }
 
         private void RenderNode(DialogueNode node)
@@ -230,6 +487,7 @@ namespace FinalProject
 
             for (int i = 0; i < choiceButtons.Length; i++)
             {
+                SetChoiceHoverVisual(i, false);
                 Button btn = choiceButtons[i];
                 if (btn == null)
                 {
@@ -263,6 +521,7 @@ namespace FinalProject
 
             for (int i = 0; i < choiceButtons.Length; i++)
             {
+                SetChoiceHoverVisual(i, false);
                 Button btn = choiceButtons[i];
                 if (btn == null)
                 {
@@ -316,6 +575,8 @@ namespace FinalProject
 
         private void EndDialogue()
         {
+            StopTyping();
+
             if (dialogueRoot != null)
             {
                 dialogueRoot.SetActive(false);
@@ -325,8 +586,15 @@ namespace FinalProject
             IsDialogueActive = false;
         }
 
+        public void TriggerGameOver()
+        {
+            GameOver();
+        }
+
         private void GameOver()
         {
+            StopTyping();
+
             if (dialogueRoot != null)
             {
                 dialogueRoot.SetActive(false);
@@ -334,6 +602,7 @@ namespace FinalProject
 
             if (gameOverRoot != null)
             {
+                ApplyEndScreenTheme(false);
                 gameOverRoot.SetActive(true);
             }
 
@@ -343,12 +612,102 @@ namespace FinalProject
 
         private void NextStage()
         {
+            StopTyping();
+
             if (dialogueRoot != null)
             {
                 dialogueRoot.SetActive(false);
             }
 
             currentNode = null;
+            IsDialogueActive = true;
+
+            if (gameOverRoot != null)
+            {
+                ApplyEndScreenTheme(true);
+                gameOverRoot.SetActive(true);
+                return;
+            }
+
+            if (HasNextStageScene())
+            {
+                LoadNextStageScene();
+                return;
+            }
+
+            IsDialogueActive = false;
+
+            if (winPanel != null)
+            {
+                winPanel.SetActive(true);
+            }
+
+            Debug.Log("Stage Clear! Reached final stage.");
+        }
+
+        private void ApplyEndScreenTheme(bool isStageClear)
+        {
+            if (gameOverTitleText != null)
+            {
+                gameOverTitleText.text = isStageClear ? "Stage Cleared" : defaultGameOverTitle;
+                gameOverTitleText.color = isStageClear ? Color.white : defaultGameOverTitleColor;
+            }
+
+            if (gameOverDescriptionText != null)
+            {
+                gameOverDescriptionText.gameObject.SetActive(!isStageClear);
+                if (!isStageClear)
+                {
+                    gameOverDescriptionText.color = defaultGameOverDescriptionColor;
+                }
+            }
+
+            if (retryButtonOutline != null)
+            {
+                retryButtonOutline.effectColor = isStageClear ? Color.white : defaultRetryOutlineColor;
+            }
+
+            if (retryButtonLabel != null)
+            {
+                retryButtonLabel.color = isStageClear ? Color.white : defaultRetryLabelColor;
+                if (isStageClear)
+                {
+                    retryButtonLabel.text = HasNextStageScene() ? "NEXT STAGE" : "PLAY AGAIN";
+                }
+                else
+                {
+                    retryButtonLabel.text = defaultRetryLabelText;
+                }
+            }
+
+            if (retryButton != null)
+            {
+                retryButton.onClick.RemoveAllListeners();
+                if (isStageClear && HasNextStageScene())
+                {
+                    retryButton.onClick.AddListener(LoadNextStageScene);
+                }
+                else
+                {
+                    retryButton.onClick.AddListener(ReloadCurrentScene);
+                }
+            }
+        }
+
+        private bool HasNextStageScene()
+        {
+            if (!string.IsNullOrWhiteSpace(nextSceneName))
+            {
+                return true;
+            }
+
+            Scene activeScene = SceneManager.GetActiveScene();
+            int nextBuildIndex = activeScene.buildIndex + 1;
+            return activeScene.buildIndex >= 0 && nextBuildIndex < SceneManager.sceneCountInBuildSettings;
+        }
+
+        private void LoadNextStageScene()
+        {
             IsDialogueActive = false;
 
             if (!string.IsNullOrWhiteSpace(nextSceneName))
@@ -362,15 +721,7 @@ namespace FinalProject
             if (activeScene.buildIndex >= 0 && nextBuildIndex < SceneManager.sceneCountInBuildSettings)
             {
                 SceneManager.LoadScene(nextBuildIndex);
-                return;
             }
-
-            if (winPanel != null)
-            {
-                winPanel.SetActive(true);
-            }
-
-            Debug.Log("Stage Clear! Reached final stage.");
         }
 
         private void ReloadCurrentScene()

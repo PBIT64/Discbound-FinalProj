@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Solution;
@@ -10,22 +11,37 @@ namespace FinalProject
         [SerializeField]
         private Inventory playerInventory;
 
+        [Header("Health UI")]
+        [SerializeField]
+        private TMP_Text healthText;
+
         private InputAction moveInputAction;
         private InputAction fireInputAction;
+        private int lastDisplayedEnergy = int.MinValue;
 
         public override void SetUP()
         {
             base.SetUP();
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.color = Color.white;
+            }
             if (playerInventory == null)
             {
                 playerInventory = GetComponent<Inventory>();
             }
             moveInputAction = InputSystem.actions.FindAction("Move");
             fireInputAction = InputSystem.actions.FindAction("Attack");
+            UpdateHealthUI();
         }
 
         public new void Update()
         {
+            if (energy != lastDisplayedEnergy)
+            {
+                UpdateHealthUI();
+            }
+
             if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive)
             {
                 return;
@@ -138,6 +154,49 @@ namespace FinalProject
             }
             Identity cellData = mapGenerator.GetMapData(targetPos.x, targetPos.y);
             return cellData as InteractableObject;
+        }
+
+        public override void TakeDamage(int damage)
+        {
+            energy = Mathf.Max(0, energy - damage);
+            UpdateHealthUI();
+            CheckDead();
+        }
+
+        public override void TakeDamage(int damage, bool freeze)
+        {
+            energy = Mathf.Max(0, energy - damage);
+            isFreeze = freeze;
+            UpdateHealthUI();
+            CheckDead();
+        }
+
+        protected override void CheckDead()
+        {
+            if (energy > 0 || !isAlive)
+            {
+                return;
+            }
+
+            isAlive = false;
+
+            if (DialogueManager.Instance != null)
+            {
+                DialogueManager.Instance.TriggerGameOver();
+            }
+            else
+            {
+                Debug.LogWarning("Player died, but DialogueManager.Instance is null.");
+            }
+        }
+
+        private void UpdateHealthUI()
+        {
+            lastDisplayedEnergy = energy;
+            if (healthText != null)
+            {
+                healthText.text = energy.ToString();
+            }
         }
     }
 }
