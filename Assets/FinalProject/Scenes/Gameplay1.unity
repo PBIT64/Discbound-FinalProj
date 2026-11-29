@@ -4076,7 +4076,7 @@ MonoBehaviour:
   positionY: 0
   mapGenerator: {fileID: 760521284}
   energy: 15
-  maxEnergy: 15
+  maxEnergy: 25
   AttackPoint: 10
   moveDuration: 0.2
   moveEase: 6
