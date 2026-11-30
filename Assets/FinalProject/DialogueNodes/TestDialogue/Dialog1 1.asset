@@ -12,11 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5b371bcb271dde479a66ca868112d8d, type: 3}
   m_Name: Dialog1 1
   m_EditorClassIdentifier: Assembly-CSharp::FinalProject.DialogueNode
-  speakerName: Old Man
-  characterSprite: {fileID: -565366004, guid: b0c41cc353eeebf43a91e5835dfb1041, type: 3}
+  speakerName: Michael Jackson
+  characterSprite: {fileID: 21300000, guid: dbe681fbdef7532419addd082b58efa2, type: 3}
   backgroundSprite: {fileID: 0}
-  choiceText: "\u0E44\u0E2D\u0E41\u0E01\u0E48\u0E40\u0E2D\u0E49\u0E22"
-  npcText: "\u0E40\u0E22\u0E35\u0E48\u0E22\u0E21\u0E21\u0E32\u0E01 \u0E44\u0E2D\u0E19\u0E49\u0E2D\u0E07"
+  choiceText: "\u0E40\u0E2E\u0E49\u0E22! \u0E19\u0E31\u0E49\u0E19\u0E21\u0E31\u0E19\u0E23\u0E32\u0E0A\u0E32\u0E40\u0E1E\u0E25\u0E07\u0E1B\u0E4A\u0E2D\u0E1B
+    Michael Jackson!"
+  npcText: "\u0E43\u0E0A\u0E48\u0E41\u0E25\u0E49\u0E27 \u0E2D\u0E4A\u0E32\u0E27!!!\nAnnie,
+    are you okay? So, Annie, are you okay? Are you okay, Annie?"
   isGameOver: 0
   isStageClear: 1
   nextNodes:
